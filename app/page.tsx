@@ -25,6 +25,14 @@ function parseVal(val: string | undefined, n: number): Sign[][] | null {
   return out.every((o) => o.length > 0) ? out : null
 }
 
+/**
+ * Förklaring vid mouse-over. Fokuserbar, så den även visas vid tap på mobil
+ * och med tangentbord. `cls` = elementets egna klasser.
+ */
+function tip(text: string, cls = '') {
+  return { className: `${cls} tip`.trim(), 'data-tip': text, tabIndex: 0 }
+}
+
 /** Färgklass för värdekvot. */
 function vClass(v: number) {
   if (v >= 1.15) return 'v-hi'
@@ -69,7 +77,7 @@ export default async function Page({
   const sys = custom ? customSystem(view, custom) : suggested
   // Jämförelsen är hela poängen: visa vad ändringen eller utdelningsläget kostar.
   const base = custom ? suggested : mode === 'utdelning' ? systemFor(view, targetRows) : sys
-  const baseLabel = custom ? 'förslaget' : 'max träffchans'
+  const baseLabel = custom ? 'förslaget' : 'störst chans'
 
   const href = (val: string | null) => {
     const q = new URLSearchParams(
@@ -110,9 +118,9 @@ export default async function Page({
 
   const character =
     view.avgFavourite > 0.52
-      ? 'favorittyngd'
+      ? 'favoriterna är säkra'
       : view.avgFavourite < 0.45
-        ? 'öppen / skrällvänlig'
+        ? 'öppen, skrällvänlig'
         : 'normal'
 
   return (
@@ -134,15 +142,30 @@ export default async function Page({
         </div>
         <div className="meta">
           {view.netSaleKr !== null && (
-            <span>
-              Omsättning <b>{view.netSaleKr.toLocaleString('sv-SE')} kr</b>
+            <span
+              {...tip(
+                'Hur mycket alla har spelat för totalt i den här omgången. Vinstpotten är en fast andel av det, så mer insatt = större vinster.',
+                'tip-r',
+              )}
+            >
+              Insatt totalt <b>{view.netSaleKr.toLocaleString('sv-SE')} kr</b>
             </span>
           )}
-          <span>
-            Karaktär <b>{character}</b>
+          <span
+            {...tip(
+              `Hur säkra favoriterna är i snitt enligt oddsen (${fmtPct(view.avgFavourite)} chans). Över 52 % = favoriterna är säkra och många får 13 rätt, så vinsterna blir små. Under 45 % = fler skrällar väntas, färre träffar och större vinster.`,
+              'tip-r',
+            )}
+          >
+            Omgångens typ <b>{character}</b>
           </span>
-          <span>
-            Snapshots <b>{view.snapshotCount}</b>
+          <span
+            {...tip(
+              'Hur många gånger verktyget har hämtat streck och odds för omgången. Fler mätningar = bättre koll på hur folket ändrar sig fram till spelstopp.',
+              'tip-r',
+            )}
+          >
+            Mätningar <b>{view.snapshotCount}</b>
           </span>
           <span className="nav">
             <Link href="/linjerorelse">Linjerörelse →</Link>
@@ -162,50 +185,75 @@ export default async function Page({
         />
 
         <div className="stats">
-          <div className="stat">
-            <div className="k">System</div>
+          <div
+            {...tip(
+              'Ett system är många rader på samma kupong. Varje rad är en egen gissning på alla 13 matcher och kostar 1 kr.',
+              'stat',
+            )}
+          >
+            <div className="k">Ditt system</div>
             <div className="v">{sys.rows} rader</div>
             <div className="n">
-              {(sys.costOre / 100).toLocaleString('sv-SE')} kr
-              {sys.rows < targetRows && ` (av ${targetRows})`}
+              kostar {(sys.costOre / 100).toLocaleString('sv-SE')} kr
+              {sys.rows < targetRows && ` (valde ${targetRows})`}
             </div>
           </div>
-          <div className="stat">
-            <div className="k">Träffchans 13 rätt</div>
+          <div
+            {...tip(
+              `Chansen att någon av dina rader får alla 13 matcher rätt, räknat från spelbolagens odds. ${fmtPct(sys.prob13, 2)} betyder att du i snitt träffar en gång på ${Math.round(1 / sys.prob13).toLocaleString('sv-SE')} omgångar.`,
+              'stat',
+            )}
+          >
+            <div className="k">Chans till 13 rätt</div>
             <div className="v">{fmtPct(sys.prob13, 2)}</div>
             <div className="n">
-              1 på {Math.round(1 / sys.prob13).toLocaleString('sv-SE')} omgångar
-              {sys !== base && ` (${fmtPct(sys.prob13 / base.prob13 - 1)} mot ${baseLabel})`}
+              1 gång på {Math.round(1 / sys.prob13).toLocaleString('sv-SE')} omgångar
+              {sys !== base && ` (${fmtPct(sys.prob13 / base.prob13 - 1)} jämfört med ${baseLabel})`}
             </div>
           </div>
           {payout !== null && (
-            <div className="stat">
-              <div className="k">Utdelning vid 13 rätt</div>
+            <div
+              {...tip(
+                'Ungefär vad du vinner om du får 13 rätt. Potten delas mellan alla som har rätt rad, så ju färre som spelat som du, desto mer får du. Eventuell extrapott är inte medräknad.',
+                'stat',
+              )}
+            >
+              <div className="k">Vinst vid 13 rätt</div>
               <div className="v">≈ {Math.round(payout).toLocaleString('sv-SE')} kr</div>
               <div className="n">
                 {sys !== base && basePayout
-                  ? `×${(payout / basePayout).toFixed(1)} mot ${baseLabel}`
-                  : 'uppskattad, utan extrapott'}
+                  ? `×${(payout / basePayout).toFixed(1)} jämfört med ${baseLabel}`
+                  : 'uppskattning, utan extrapott'}
               </div>
             </div>
           )}
-          <div className="stat">
-            <div className="k">Förväntat antal rätt</div>
+          <div
+            {...tip(
+              'Hur många matcher din bästa rad får rätt i genomsnitt. Det mesta av vinstpengarna går till 10, 11 och 12 rätt, så det här säger hur nära du brukar komma.',
+              'stat',
+            )}
+          >
+            <div className="k">Väntat antal rätt</div>
             <div className="v">{sys.expectedCorrect.toFixed(1)}</div>
             <div className="n">av 13, bästa raden</div>
           </div>
-          <div className="stat">
-            <div className="k">Garderingar</div>
+          <div
+            {...tip(
+              'Spik = ett tecken (du satsar på ett utfall). Halvgardering = två tecken. Helgardering = alla tre, då kan matchen inte gå fel. Varje gardering fördubblar eller tredubblar antalet rader.',
+              'stat',
+            )}
+          >
+            <div className="k">Spik / halv / hel</div>
             <div className="v">
               {sys.picks.filter((p) => p.signs.length === 1).length}/
               {sys.picks.filter((p) => p.signs.length === 2).length}/
               {sys.picks.filter((p) => p.signs.length === 3).length}
             </div>
-            <div className="n">spik / halv / hel</div>
+            <div className="n">antal matcher av varje sort</div>
           </div>
           {correct !== null && (
-            <div className="stat">
-              <div className="k">Facit</div>
+            <div {...tip('Hur många rätt systemets bästa rad fick när matcherna var spelade.', 'stat')}>
+              <div className="k">Resultat</div>
               <div className="v">{correct} rätt</div>
               <div className="n">av 13</div>
             </div>
@@ -216,48 +264,50 @@ export default async function Page({
       {view.rollover && (
         <div className="panel">
           <div className="notice">
-            <div className="h">Rullpott: #{view.drawNumber - 1} fick ingen 13-rättare</div>
-            Potten rullar över till den här omgången. I Stryktipset-arkivet har alla 14 sådana
-            omgångar fått extrapott, och återbetalningen har i snitt varit ~82 % mot 65 % normalt.
-            Det är det bästa läget att spela, men förväntad avkastning är fortfarande negativ.
+            <div className="h">Rullpott: ingen fick 13 rätt i förra omgången (#{view.drawNumber - 1})</div>
+            Pengarna som ingen vann läggs på den här omgångens pott. Alla 14 gånger det hänt i
+            Stryktipset sedan 2021 har vinnarna delat på extra pengar: i snitt gick ~82 öre per
+            insatt krona tillbaka som vinster, mot ~65 öre en vanlig omgång. Det är det bästa läget
+            att spela, men i snitt förlorar man fortfarande pengar.
           </div>
         </div>
       )}
 
       {moved.length > 0 && (
         <div className="panel">
-          <h2>Streckrörelse sedan omgången öppnade</h2>
+          <h2>Där folket har ändrat sig</h2>
           <div className="notice">
             <div className="h">
-              {moved.length} {moved.length === 1 ? 'match har' : 'matcher har'} rört sig ovanligt
-              mycket
+              {moved.length} {moved.length === 1 ? 'match' : 'matcher'} där folkets spel har
+              svängt kraftigt sedan omgången öppnade
             </div>
             {moved.map(({ m, spiked }) => (
               <div key={m.eventNumber} className="num">
-                match {m.eventNumber} · {m.home}–{m.away} · {m.move!.sign}
-                {m.move!.deltaPp >= 0 ? '+' : ''}
-                {m.move!.deltaPp.toFixed(0)} pp
-                {Math.abs(m.move!.deltaPp) >= MOVE_STRONG_PP && ' · kraftig'}
-                {spiked && ' · SPIKAD i systemet'}
+                match {m.eventNumber} · {m.home}–{m.away} · {m.move!.deltaPp >= 0 ? 'fler' : 'färre'}{' '}
+                spelar {m.move!.sign} ({m.move!.deltaPp >= 0 ? '+' : ''}
+                {m.move!.deltaPp.toFixed(0)} procentenheter)
+                {Math.abs(m.move!.deltaPp) >= MOVE_STRONG_PP && ' · mycket stor svängning'}
+                {spiked && ' · ditt system har bara ett tecken här'}
               </div>
             ))}
             <div style={{ marginTop: 8, color: 'var(--muted)' }}>
-              Stora rörelser betyder ofta ny information (laguppställning, skada). Värt att kolla
-              innan spelstopp — särskilt de matcher systemet spikar.
+              När många ändrar sig brukar det finnas en anledning, till exempel en skada eller en
+              oväntad laguppställning. Kolla nyheterna om matchen före spelstopp, särskilt där ditt
+              system bara har ett tecken (en spik) och inte tål en skräll.
             </div>
           </div>
         </div>
       )}
 
       <div className="panel">
-        <h2>Värdetabell och systemförslag</h2>
+        <h2>Matcherna och ditt system</h2>
         <p className="hint">
           {custom ? (
             <>
               Du har ändrat tipset. <Link href={href(null)}>Återställ förslaget</Link>
             </>
           ) : (
-            'Klicka på 1, X eller 2 i systemkolumnen för att ändra tipset.'
+            'Klicka på 1, X eller 2 i kolumnen "Ditt tips" för att ändra. Håll musen över rubriker och noteringar för förklaringar.'
           )}
         </p>
         <div className="tablewrap">
@@ -266,11 +316,53 @@ export default async function Page({
               <tr>
                 <th className="l">#</th>
                 <th className="l">Match</th>
-                <th>Streck 1/X/2</th>
-                <th>Marknad 1/X/2</th>
-                <th>Värde 1/X/2</th>
-                <th className="l">System</th>
-                <th className="l">Noteringar</th>
+                <th>
+                  <span
+                    {...tip(
+                      'Hur stor andel av alla spelare som har valt 1 (hemmaseger), X (oavgjort) eller 2 (bortaseger). Kallas "streck".',
+                    )}
+                  >
+                    Folket 1/X/2
+                  </span>
+                </th>
+                <th>
+                  <span
+                    {...tip(
+                      'Chansen för 1, X och 2 enligt spelbolagens odds, med deras marginal borträknad. Det är den bästa uppskattning som finns av vad som faktiskt kommer hända.',
+                    )}
+                  >
+                    Oddsen 1/X/2
+                  </span>
+                </th>
+                <th>
+                  <span
+                    {...tip(
+                      'Oddsens chans delat med folkets andel. Grönt (över 1,15) = folket har spelat tecknet för lite: går det in delar du potten med färre. Rött (under 0,87) = folket har spelat det för mycket. Högt värde betyder bättre betalt, inte att tecknet är troligare.',
+                    )}
+                  >
+                    Värde 1/X/2
+                  </span>
+                </th>
+                <th className="l">
+                  <span
+                    {...tip(
+                      'Tecknen ditt system spelar på varje match. Ett tecken = spik, två = halvgardering, tre = helgardering. Klicka för att lägga till eller ta bort.',
+                      'tip-r',
+                    )}
+                  >
+                    Ditt tips
+                  </span>
+                </th>
+                <th className="l">
+                  <span
+                    {...tip(
+                      'Saker som sticker ut i matchen. Håll musen över en notering för att se vad den betyder.',
+                      'tip-r',
+                    )}
+                  >
+                    Noteringar
+                  </span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -282,26 +374,49 @@ export default async function Page({
                   ['X', m.value.x, m.model.x],
                   ['2', m.value.two, m.model.two],
                 ] as const) {
+                  const crowdP = sign === '1' ? m.crowd.one : sign === 'X' ? m.crowd.x : m.crowd.two
+                  const facts = `Oddsen ger ${sign} ${fmtPct(p)} chans, men bara ${fmtPct(crowdP)} av folket har spelat det`
                   if (v >= 1.25) {
                     tags.push(
-                      <span key={`u${sign}`} className="tag under">
+                      <span
+                        key={`u${sign}`}
+                        {...tip(
+                          `Understreckad: folket har spelat ${sign} för lite. ${facts}. Går ${sign} in delar du potten med färre, så vinsten blir större.` +
+                            (p >= 0.4
+                              ? ` FAV = ${sign} är dessutom favorit (minst 40 % chans), alltså både troligt och dåligt spelat. Det är de mest intressanta fallen.`
+                              : ''),
+                          'tag under tip-r',
+                        )}
+                      >
                         {sign} understreckad{p >= 0.4 ? ' FAV' : ''}
                       </span>,
                     )
                   } else if (v <= 0.8) {
                     tags.push(
-                      <span key={`o${sign}`} className="tag over">
+                      <span
+                        key={`o${sign}`}
+                        {...tip(
+                          `Överstreckad: folket har spelat ${sign} för mycket. Oddsen ger ${sign} ${fmtPct(p)} chans, men ${fmtPct(crowdP)} av folket har spelat det. Går ${sign} in delar du potten med många, så vinsten blir mindre.`,
+                          'tag over tip-r',
+                        )}
+                      >
                         {sign} överstreckad
                       </span>,
                     )
                   }
                 }
                 if (m.move) {
+                  const up = m.move.deltaPp >= 0
                   tags.push(
-                    <span key="mv" className="tag move">
-                      {m.move.sign}
-                      {m.move.deltaPp >= 0 ? '+' : ''}
-                      {m.move.deltaPp.toFixed(0)} pp
+                    <span
+                      key="mv"
+                      {...tip(
+                        `Svängning: andelen av folket som spelar ${m.move.sign} har ${up ? 'ökat' : 'minskat'} med ${Math.abs(m.move.deltaPp).toFixed(0)} procentenheter sedan omgången öppnade. Det kan betyda ny information, till exempel en skada. Kolla nyheterna om matchen.`,
+                        'tag move tip-r',
+                      )}
+                    >
+                      {m.move.sign} {up ? '+' : '−'}
+                      {Math.abs(m.move.deltaPp).toFixed(0)} pp
                     </span>,
                   )
                 }
@@ -358,11 +473,28 @@ export default async function Page({
           </table>
         </div>
 
+        <div className="legend">
+          <span>
+            <span className="pick on">1</span>med i ditt tips
+          </span>
+          {view.settled && (
+            <span>
+              <span className="pick hit">1</span>med och rätt
+            </span>
+          )}
+          <span>[1] efter matchen = slutresultat</span>
+          <span>pp = procentenheter</span>
+          <span>
+            <span className="v-hi">grönt värde</span> = för lite spelat ·{' '}
+            <span className="v-lo">rött</span> = för mycket spelat
+          </span>
+        </div>
+
         {/* Egna system kan bli 1,6 M rader — för många att rendera. */}
         {sys.rows <= 5000 && (
           <details style={{ marginTop: 14 }}>
             <summary style={{ cursor: 'pointer', fontSize: 13, color: 'var(--muted)' }}>
-              Visa alla {sys.rows} rader
+              Visa alla {sys.rows} rader som systemet består av
             </summary>
             <div className="rows">
               {expandRows(sys.picks).map((r, i) => (
@@ -374,17 +506,17 @@ export default async function Page({
       </div>
 
       <div className="honesty">
-        <b>Så här är systemet valt:</b>{' '}
+        <b>Så här har ditt system valts:</b>{' '}
         {mode === 'traff'
-          ? 'garderingarna placeras så att sannolikheten att systemet innehåller den rätta raden maximeras, enligt marknadsodds. Alltså störst träffchans för budgeten.'
-          : 'högst 10 % lägre träffchans än max, i utbyte mot mindre streckade tecken så att potten delas med färre om du träffar. Det gör förväntad avkastning mindre negativ, inte positiv.'}
+          ? 'garderingarna läggs där de gör mest nytta enligt spelbolagens odds, så att du får så stor chans som möjligt till 13 rätt för pengarna.'
+          : 'systemet byter ut tecken som många spelat mot tecken som få spelat, så att du delar potten med färre om du vinner. Chansen att träffa blir högst 10 % lägre än med "Störst chans".'}
         <br />
         <br />
-        <b>Men:</b> utbetalningen är {fmtPct(BASE_PAYOUT_RATIO, 1)} av omsättningen (avdrag{' '}
-        {fmtPct(1 - BASE_PAYOUT_RATIO, 1)}), och backtesten över 147 omgångar visade{' '}
-        <b>ingen edge</b> i radurval — trimmad ROI −94 till −98 % vid alla testade trösklar.
-        Förväntad avkastning är negativ oavsett hur systemet väljs. Detta är ett analysverktyg,
-        inte ett vinstsystem. Spela belopp du är bekväm med att förlora.
+        <b>Det viktiga att veta:</b> av varje krona som spelas betalar Svenska Spel tillbaka ungefär{' '}
+        {Math.round(BASE_PAYOUT_RATIO * 100)} öre som vinster, lite mer när det finns extrapott.
+        Resten behåller de. Vi har testat att välja rader smartare på 147 gamla omgångar, och inget
+        sätt gav vinst i längden. Verktyget hjälper dig spela klokare, men i snitt förlorar man
+        fortfarande pengar. Spela bara för belopp du är beredd att förlora.
       </div>
     </main>
   )
