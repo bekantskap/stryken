@@ -195,9 +195,9 @@ export async function loadLineMovement(): Promise<LineMovementReport> {
     ),
     medianMovePp: moves[Math.floor(moves.length / 2)] ?? 0,
     strategies: [
-      summarise('Spela alla tecken (baslinje)', baseline),
-      summarise('Följ rörelsen', follow),
-      summarise('Fade rörelsen', fade),
+      summarise('Spela alla tecken (jämförelse)', baseline),
+      summarise('Spela på det håll oddsen rört sig', follow),
+      summarise('Spela mot rörelsen', fade),
     ],
     byTiming: ready ? timingBuckets.map((b) => summarise(b.label, b.pl)) : [],
   }

@@ -58,7 +58,13 @@ export function Controls({
       </label>
 
       <label className="field">
-        Omgång
+        <span
+          className="tip"
+          tabIndex={0}
+          data-tip="Varje vecka är en ny omgång med 13 matcher. Öppna omgångar kan fortfarande spelas, stängda visar facit."
+        >
+          Omgång
+        </span>
         <select
           value={currentDraw}
           onChange={(e) => go('draw', e.target.value)}
@@ -73,7 +79,13 @@ export function Controls({
       </label>
 
       <label className="field">
-        Systemstorlek
+        <span
+          className="tip"
+          tabIndex={0}
+          data-tip="Hur många rader du vill spela. Varje rad kostar 1 kr. Fler rader = fler garderingar och större chans att träffa, men dyrare."
+        >
+          Antal rader (pris)
+        </span>
         <select
           value={currentRows}
           onChange={(e) => go('rader', e.target.value)}
@@ -88,10 +100,16 @@ export function Controls({
       </label>
 
       <label className="field">
-        Mål
+        <span
+          className="tip"
+          tabIndex={0}
+          data-tip="Störst chans: tipset väljs för att träffa så ofta som möjligt. Större vinst: tipset undviker tecken som alla andra spelat, så du delar potten med färre om du vinner. Chansen blir högst 10 % lägre."
+        >
+          Vad vill du ha?
+        </span>
         <select value={currentMode} onChange={(e) => go('lage', e.target.value)} disabled={pending}>
-          <option value="traff">Max träffchans</option>
-          <option value="utdelning">Max utdelning vid träff</option>
+          <option value="traff">Störst chans att få 13 rätt</option>
+          <option value="utdelning">Större vinst om du träffar</option>
         </select>
       </label>
     </div>

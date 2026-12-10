@@ -439,3 +439,75 @@ select:focus-visible {
   color: var(--text);
   border-bottom-color: var(--accent);
 }
+
+/* --- förklaringar vid mouse-over (och tap/fokus på mobil) ---
+   display:none i stället för opacity: en dold men utlagd ruta vid
+   högerkanten ger annars permanent horisontell scroll. */
+.tip {
+  position: relative;
+  cursor: help;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+.tag.tip,
+.stat.tip {
+  text-decoration: none;
+}
+.tip::after {
+  content: attr(data-tip);
+  display: none;
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(280px, 80vw);
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font: 400 12.5px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  pointer-events: none;
+}
+.tip.tip-r::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.tip:hover::after,
+.tip:focus::after {
+  display: block;
+}
+.tip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Tabellen får bara scrolla i sidled på smala skärmar — overflow klipper
+   annars förklaringsrutorna. */
+@media (min-width: 760px) {
+  .tablewrap {
+    overflow: visible;
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.legend .pick {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 4px;
+}

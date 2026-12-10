@@ -45,7 +45,7 @@ export default async function Page() {
         <div>
           <h1>Linjerörelse</h1>
           <div className="sub">
-            Förutsäger Svenska Spels oddsrörelse utfallet? — projektets sista öppna fråga
+            Går det att tjäna pengar på att följa hur oddsen ändras fram till matchstart?
           </div>
         </div>
         <div className="meta">
@@ -60,7 +60,7 @@ export default async function Page() {
           <div className="progress-bar" style={{ width: `${pct}%` }} />
         </div>
         <div className="progress-label">
-          <b>{r.usableMatches}</b> av {MIN_MATCHES} matcher
+          <b>{r.usableMatches}</b> av {MIN_MATCHES} matcher som behövs för en säker slutsats
           {!r.ready && (
             <>
               {' '}
@@ -71,26 +71,26 @@ export default async function Page() {
 
         <div className="stats">
           <div className="stat">
-            <div className="k">Matcher med facit</div>
+            <div className="k">Matcher med resultat</div>
             <div className="v">{r.totalMatches}</div>
-            <div className="n">live-odds + resultat</div>
+            <div className="n">där vi har sparat oddsen löpande</div>
           </div>
           <div className="stat">
-            <div className="k">Mätbar rörelse</div>
+            <div className="k">Går att mäta</div>
             <div className="v">{r.usableMatches}</div>
-            <div className="n">minst två snapshots</div>
+            <div className="n">oddsen hämtade minst två gånger</div>
           </div>
           <div className="stat">
-            <div className="k">Mätfönster</div>
+            <div className="k">Mätperiod</div>
             <div className="v">
               {r.spanFromHours.toFixed(0)}→{r.spanToHours.toFixed(0)} h
             </div>
-            <div className="n">före spelstopp</div>
+            <div className="n">timmar före spelstopp</div>
           </div>
           <div className="stat">
-            <div className="k">Median rörelse</div>
+            <div className="k">Typisk ändring</div>
             <div className="v">{r.medianMovePp.toFixed(2)} pp</div>
-            <div className="n">implicit sannolikhet</div>
+            <div className="n">procentenheter i oddsens chans</div>
           </div>
         </div>
       </div>
@@ -99,9 +99,9 @@ export default async function Page() {
         <div className="panel">
           <div className="notice">
             <div className="h">För tidigt för slutsatser</div>
-            Siffrorna nedan är <b>brus</b> vid detta urval och ska inte läsas som resultat. Live-odds
-            nollställs när en omgång avgörs, så bara omgångar daemonen fångat live räknas — det växer
-            med ~40 matcher i veckan.
+            Siffrorna nedan är <b>brus</b> vid detta urval och ska inte läsas som resultat. Svenska Spel
+            raderar oddshistoriken när en omgång är klar, så bara omgångar vi själva har sparat
+            under veckan räknas. Det blir ungefär 40 matcher till i veckan.
             <div style={{ marginTop: 8, color: 'var(--muted)' }}>
               Sidan uppdaterar sig själv. Kom tillbaka när mätaren är full.
             </div>
@@ -110,17 +110,19 @@ export default async function Page() {
       )}
 
       <div className="panel">
-        <h2>Strategier — signaltröskel {SIGNAL_PP} pp</h2>
+        <h2>
+          Strategier (räknas som ändring när chansen flyttat minst {String(SIGNAL_PP).replace(".", ",")} procentenheter)
+        </h2>
         <div className="tablewrap">
           <table>
             <thead>
               <tr>
                 <th className="l">Strategi</th>
-                <th>n</th>
-                <th>ROI</th>
-                <th>5-percentil</th>
-                <th>95-percentil</th>
-                <th className="l">Bedömning</th>
+                <th><span className="tip" tabIndex={0} data-tip="Hur många spel strategin hade gjort.">Antal spel</span></th>
+                <th><span className="tip" tabIndex={0} data-tip="Vinst eller förlust per insatt krona i snitt. −5 % betyder att man i snitt fick tillbaka 95 öre per krona.">Avkastning</span></th>
+                <th><span className="tip" tabIndex={0} data-tip="Det sämsta resultatet som är rimligt med så här mycket data (5:e percentilen). Är även detta positivt är fyndet troligen äkta. Är det negativt kan plusset vara ren tur.">Sämsta rimliga</span></th>
+                <th><span className="tip tip-r" tabIndex={0} data-tip="Det bästa resultatet som är rimligt med så här mycket data (95:e percentilen).">Bästa rimliga</span></th>
+                <th className="l"><span className="tip tip-r" tabIndex={0} data-tip="Signifikant = skillnaden är så stor att den knappast är slump. Ej signifikant = kan vara slump. För få = för lite data för att säga något.">Bedömning</span></th>
               </tr>
             </thead>
             <tbody>
@@ -144,16 +146,16 @@ export default async function Page() {
 
         {r.byTiming.length > 0 && (
           <>
-            <h2 style={{ marginTop: 22 }}>Följ rörelsen — uppdelat på tidpunkt</h2>
+            <h2 style={{ marginTop: 22 }}>Följ ändringen, uppdelat på hur nära matchstart</h2>
             <div className="tablewrap">
               <table>
                 <thead>
                   <tr>
-                    <th className="l">Sista mätpunkt</th>
-                    <th>n</th>
-                    <th>ROI</th>
-                    <th>5-percentil</th>
-                    <th className="l">Bedömning</th>
+                    <th className="l">Senaste mätning</th>
+                    <th><span className="tip" tabIndex={0} data-tip="Hur många spel strategin hade gjort.">Antal spel</span></th>
+                    <th><span className="tip" tabIndex={0} data-tip="Vinst eller förlust per insatt krona i snitt. −5 % betyder att man i snitt fick tillbaka 95 öre per krona.">Avkastning</span></th>
+                    <th><span className="tip tip-r" tabIndex={0} data-tip="Det sämsta resultatet som är rimligt med så här mycket data (5:e percentilen). Är även detta positivt är fyndet troligen äkta. Är det negativt kan plusset vara ren tur.">Sämsta rimliga</span></th>
+                    <th className="l"><span className="tip tip-r" tabIndex={0} data-tip="Signifikant = skillnaden är så stor att den knappast är slump. Ej signifikant = kan vara slump. För få = för lite data för att säga något.">Bedömning</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -178,15 +180,14 @@ export default async function Page() {
       </div>
 
       <div className="honesty">
-        <b>Hur detta ska läsas:</b> baslinjen (spela alla tecken) ska ligga nära −5,6 %, vilket är
-        Svenska Spels marginal. Det är sanity-testet — avviker den kraftigt finns ett fel i
-        beräkningen.
+        <b>Hur du läser tabellen:</b> "Spela alla tecken" är jämförelsen. Den ska landa runt −5 %,
+        vilket är vad spelbolaget tar i marginal. Gör den inte det är något fel i beräkningen.
         <br />
         <br />
-        För att en strategi ska räknas som en edge krävs att <b>5-percentilen är positiv</b>, inte
-        bara medelvärdet. Ett positivt medelvärde med negativ 5-percentil betyder att resultatet är
-        förenligt med ren slump. Projektet har redan haft fyra fynd som såg övertygande ut och föll
-        vid granskning — därför den strängare regeln.
+        En strategi räknas bara som ett verkligt fynd om även <b>det sämsta rimliga utfallet</b> är
+        positivt. Ett plus i snitt med ett negativt sämsta utfall kan lika gärna vara tur. Projektet
+        har redan haft fyra fynd som såg lovande ut men visade sig vara slump, därav den hårda
+        regeln.
       </div>
     </main>
   )
