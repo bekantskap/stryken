@@ -8,6 +8,9 @@ import {
   biggestMove,
   payout13IfHitOre,
   systemFromSigns,
+  rowsByCorrect,
+  parseSigns,
+  formatSigns,
   PAYOUT_MODE_HIT_FLOOR,
   type Sign,
 } from '../src/lib/system.ts'
@@ -168,4 +171,23 @@ test('systemFromSigns räknar rader och träffchans ur egna tecken', () => {
   assert.equal(sys.costOre, 600)
   assert.deepEqual(sys.picks[0]!.signs, ['1', '2'])
   assert.ok(Math.abs(sys.prob13 - 0.7 * 1 * 0.5 ** 11) < 1e-12)
+})
+
+test('rowsByCorrect räknar rader per antal rätt utan att expandera', () => {
+  const signs: Sign[][] = [['1', 'X'], ['1'], ['2'], ['1', 'X', '2']]
+  const outcomes: Sign[] = ['1', '1', '1', 'X']
+  const counts = rowsByCorrect(signs, outcomes)
+  // Jämför mot brute force över de expanderade raderna.
+  const brute = new Array(5).fill(0)
+  for (const a of signs[0]!) for (const b of signs[1]!) for (const c of signs[2]!) for (const d of signs[3]!)
+    brute[[a, b, c, d].filter((s, i) => s === outcomes[i]).length]++
+  assert.deepEqual(counts, brute)
+  assert.equal(counts.reduce((x, y) => x + y, 0), 6)
+})
+
+test('parseSigns och formatSigns är varandras inverser', () => {
+  assert.deepEqual(parseSigns('1-X2-1X2', 3), [['1'], ['X', '2'], ['1', 'X', '2']])
+  assert.equal(formatSigns(parseSigns('1-X2-1X2', 3)!), '1-X2-1X2')
+  assert.equal(parseSigns('1-X2', 3), null, 'fel antal matcher')
+  assert.equal(parseSigns('1--2', 3), null, 'match utan tecken')
 })

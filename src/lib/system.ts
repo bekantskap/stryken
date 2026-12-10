@@ -339,3 +339,40 @@ export function expandRows(picks: MatchPick[]): Sign[][] {
   }
   return rows
 }
+
+/** Högsta antal rader i en spelfil till Svenska Spel (enligt flera källor, ej officiellt). */
+export const MAX_FILE_ROWS = 10_000
+
+/** Tecken per match ur URL-formatet "1-X2-12-…". null om ogiltigt eller fel antal matcher. */
+export function parseSigns(val: string | null | undefined, n: number): Sign[][] | null {
+  const parts = val?.split('-') ?? []
+  if (parts.length !== n) return null
+  const out = parts.map((p) => (['1', 'X', '2'] as Sign[]).filter((s) => p.includes(s)))
+  return out.every((o) => o.length > 0) ? out : null
+}
+
+export function formatSigns(signs: Sign[][]): string {
+  return signs.map((s) => s.join('')).join('-')
+}
+
+/**
+ * Antal rader i systemet med exakt k rätt, index k = 0..antal matcher.
+ *
+ * Utan att expandera raderna: på varje match är antingen det rätta tecknet
+ * med (ett sätt att få rätt) eller inte (övriga tecken ger fel). Fördelningen
+ * är därför produkten av polynomen (rätt·x + fel) över matcherna.
+ */
+export function rowsByCorrect(signs: Sign[][], outcomes: Sign[]): number[] {
+  let poly = [1]
+  signs.forEach((s, i) => {
+    const hit = s.includes(outcomes[i]!) ? 1 : 0
+    const miss = s.length - hit
+    const next = new Array<number>(poly.length + 1).fill(0)
+    poly.forEach((c, k) => {
+      next[k]! += c * miss
+      next[k + 1]! += c * hit
+    })
+    poly = next
+  })
+  return poly
+}
