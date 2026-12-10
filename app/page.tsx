@@ -279,7 +279,7 @@ export default async function Page({
           <div className="notice">
             <div className="h">
               {moved.length} {moved.length === 1 ? 'match' : 'matcher'} där folkets spel har
-              svängt kraftigt sedan omgången öppnade
+              svängt kraftigt det senaste dygnet eller två
             </div>
             {moved.map(({ m, spiked }) => (
               <div key={m.eventNumber} className="num">
@@ -411,7 +411,7 @@ export default async function Page({
                     <span
                       key="mv"
                       {...tip(
-                        `Svängning: andelen av folket som spelar ${m.move.sign} har ${up ? 'ökat' : 'minskat'} med ${Math.abs(m.move.deltaPp).toFixed(0)} procentenheter sedan omgången öppnade. Det kan betyda ny information, till exempel en skada. Kolla nyheterna om matchen.`,
+                        `Svängning: andelen av folket som spelar ${m.move.sign} har ${up ? 'ökat' : 'minskat'} med ${Math.abs(m.move.deltaPp).toFixed(0)} procentenheter sedan ungefär en tiondel av pengarna var insatta, oftast 1–2 dygn före spelstopp. Det kan betyda ny information, till exempel en skada. Kolla nyheterna om matchen.`,
                         'tag move tip-r',
                       )}
                     >
