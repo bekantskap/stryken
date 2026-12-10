@@ -21,11 +21,22 @@ concurrency:
   group: capture
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   capture:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
+      # GitHub stänger av schemalagda workflows efter 60 dagar utan commits
+      # (hände 2026-12-08). Att slå på sig själv nollställer räknaren.
+      - name: Keepalive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT repos/${{ github.repository }}/actions/workflows/capture.yml/enable
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
