@@ -511,3 +511,54 @@ select:focus-visible {
   vertical-align: middle;
   margin-right: 4px;
 }
+
+/* spelfil + spara som spelat */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.button,
+.playlog button {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 13px;
+  font: 600 13.5px/1.2 inherit;
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.playlog button {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.playlog button:disabled {
+  opacity: 0.6;
+}
+.playlog {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.playlog input {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13.5px;
+  width: 110px;
+}
+.playlog-msg {
+  font-size: 13px;
+  color: var(--muted);
+}

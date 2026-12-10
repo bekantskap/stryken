@@ -38,6 +38,8 @@ Dropdowns för omgång och systemstorlek, värdetabell med färgkodade värdekvo
 
 Free tier räcker — sidan är server-renderad och läser bara från Neon. `vercel.json` lägger en daglig cron på `/api/capture` som skyddsnät; den täta insamlingen (var 15:e min) ligger kvar i GitHub Actions eftersom Vercels gratis-cron bara klarar 1×/dygn.
 
+**Spelfil och Mina spel:** under tabellen finns *Ladda ner spelfil* (ladda upp på svenskaspel.se → Stryktipset → Externa → Ladda upp fil) och *Jag spelade det här*, som sparar tipset till `/spelat` där verklig vinst och förlust räknas fram när omgången är avgjord. Sparandet kräver koden i miljövariabeln `LOGG_NYCKEL`, både lokalt och på Vercel.
+
 ## CLI-användning
 
 **Få ett systemförslag:**

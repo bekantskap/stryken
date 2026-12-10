@@ -1,9 +1,19 @@
 import { loadDrawView, systemFor, customSystem, payoutIfHitKr, listDraws } from '../src/lib/draw-view.ts'
-import { validSystemSizes, expandRows, MOVE_STRONG_PP, type Mode, type Sign } from '../src/lib/system.ts'
+import {
+  validSystemSizes,
+  expandRows,
+  parseSigns,
+  formatSigns,
+  MAX_FILE_ROWS,
+  MOVE_STRONG_PP,
+  type Mode,
+  type Sign,
+} from '../src/lib/system.ts'
 import { BASE_PAYOUT_RATIO } from '../src/lib/payout.ts'
 import Link from 'next/link'
 import type { Route } from 'next'
 import { Controls } from './controls.tsx'
+import { PlayLog } from './play-log.tsx'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,14 +25,6 @@ const SIZES = validSystemSizes(1200).filter((n) => n >= 8)
 
 function fmtPct(v: number, digits = 0) {
   return `${(v * 100).toFixed(digits)} %`
-}
-
-/** Egna tecken ur ?val=1-X2-12-…, ett led per match. null = använd förslaget. */
-function parseVal(val: string | undefined, n: number): Sign[][] | null {
-  const parts = val?.split('-') ?? []
-  if (parts.length !== n) return null
-  const out = parts.map((p) => (['1', 'X', '2'] as Sign[]).filter((s) => p.includes(s)))
-  return out.every((o) => o.length > 0) ? out : null
 }
 
 /**
@@ -73,7 +75,7 @@ export default async function Page({
   }
 
   const suggested = systemFor(view, targetRows, mode)
-  const custom = parseVal(sp.val, view.matches.length)
+  const custom = parseSigns(sp.val, view.matches.length)
   const sys = custom ? customSystem(view, custom) : suggested
   // Jämförelsen är hela poängen: visa vad ändringen eller utdelningsläget kostar.
   const base = custom ? suggested : mode === 'utdelning' ? systemFor(view, targetRows) : sys
@@ -95,6 +97,7 @@ export default async function Page({
     return next[i]!.length === 0 ? null : href(next.map((x) => x.join('')).join('-'))
   }
   const payout = payoutIfHitKr(view, sys)
+  const playedVal = formatSigns(sys.picks.map((p) => p.signs))
   const basePayout = payoutIfHitKr(view, base)
   const pickByNum = new Map(sys.picks.map((p) => [p.eventNumber, p]))
   const moved = view.matches
@@ -168,6 +171,7 @@ export default async function Page({
             Mätningar <b>{view.snapshotCount}</b>
           </span>
           <span className="nav">
+            <Link href="/spelat">Mina spel →</Link>
             <Link href="/linjerorelse">Linjerörelse →</Link>
           </span>
         </div>
@@ -489,6 +493,23 @@ export default async function Page({
             <span className="v-lo">rött</span> = för mycket spelat
           </span>
         </div>
+
+        {view.matches.length === 13 && (
+          <div className="actions">
+            {sys.rows <= MAX_FILE_ROWS && (
+              <a
+                className="button tip"
+                tabIndex={0}
+                href={`/spelfil?${new URLSearchParams({ produkt: product, draw: String(view.drawNumber), val: playedVal })}`}
+                download
+                data-tip="Laddar ner tipset som textfil. Ladda upp den på svenskaspel.se under Stryktipset → Externa → Ladda upp fil, så slipper du fylla i kupongen för hand. Kontrollera raderna innan du betalar."
+              >
+                Ladda ner spelfil
+              </a>
+            )}
+            <PlayLog product={product} drawNumber={view.drawNumber} val={playedVal} />
+          </div>
+        )}
 
         {/* Egna system kan bli 1,6 M rader — för många att rendera. */}
         {sys.rows <= 5000 && (

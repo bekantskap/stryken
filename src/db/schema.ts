@@ -161,6 +161,27 @@ export const payoutTier = pgTable(
 )
 
 /**
+ * System som faktiskt lämnats in (PRD §9 fråga 6). Ger verklig avkastning i
+ * stället för modellens. Utfallet räknas fram ur result + payout_tier när
+ * omgången är avgjord, så här lagras bara vad som spelades.
+ */
+export const playedSystem = pgTable(
+  'played_system',
+  {
+    id: serial('id').primaryKey(),
+    drawId: integer('draw_id')
+      .notNull()
+      .references(() => draw.id, { onDelete: 'cascade' }),
+    /** Tecken per match i matchordning, "1-X2-12-…" (samma format som ?val=). */
+    signs: text('signs').notNull(),
+    rows: integer('rows').notNull(),
+    costOre: integer('cost_ore').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('played_system_draw_idx').on(t.drawId)],
+)
+
+/**
  * Ärlighetsliggaren (F5). Append-only — aldrig UPDATE.
  * model_version + snapshot_id gör varje påstående reproducerbart.
  */
