@@ -19,6 +19,7 @@ import { getDb } from '../src/db/client.ts'
 import { draw, event, snapshot, eventSnapshot, result } from '../src/db/schema.ts'
 import { eq, and, desc, asc } from 'drizzle-orm'
 import { oddsToProbabilities } from '../src/lib/parse.ts'
+import { loadMoveReference } from '../src/lib/draw-view.ts'
 import {
   suggestSystem,
   validSystemSizes,
@@ -111,7 +112,6 @@ async function main() {
     console.log(`Omgång ${target.drawNumber} saknar live-snapshot. Kör npm run capture.`)
     return
   }
-  const firstSnap = allSnaps[0]
 
   const rows = await db
     .select({
@@ -133,27 +133,7 @@ async function main() {
     .where(eq(eventSnapshot.snapshotId, snap.id))
     .orderBy(asc(event.eventNumber))
 
-  // Öppningsfördelning för att mäta streckrörelse.
-  const openingRows =
-    firstSnap && firstSnap.id !== snap.id
-      ? await db
-          .select({
-            eventNumber: event.eventNumber,
-            dist1: eventSnapshot.dist1,
-            distX: eventSnapshot.distX,
-            dist2: eventSnapshot.dist2,
-          })
-          .from(eventSnapshot)
-          .innerJoin(event, eq(event.id, eventSnapshot.eventId))
-          .where(eq(eventSnapshot.snapshotId, firstSnap.id))
-          .orderBy(asc(event.eventNumber))
-      : []
-  const openingByNum = new Map(
-    openingRows.map((r) => [
-      r.eventNumber,
-      { one: Number(r.dist1), x: Number(r.distX), two: Number(r.dist2) } as SignProbs,
-    ]),
-  )
+  const openingByNum = await loadMoveReference(target.id, opts.product, target.drawNumber, snap.id)
 
   const matches: { eventNumber: number; label: string; model: SignProbs; crowd: SignProbs }[] = []
   for (const r of rows) {
@@ -271,7 +251,7 @@ async function main() {
   // Rörelsevarning: stora streckrörelser betyder ofta ny information.
   if (moved.length > 0) {
     console.log()
-    console.log('  STRECKRÖRELSE sedan omgången öppnade:')
+    console.log('  STRECKRÖRELSE senaste 1–2 dygnen (sedan 10 % av förra omgångens omsättning):')
     for (const m of moved.sort((a, b) => Math.abs(b.deltaPp) - Math.abs(a.deltaPp))) {
       const strong = Math.abs(m.deltaPp) >= 12
       console.log(

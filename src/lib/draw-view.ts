@@ -1,14 +1,13 @@
 import { getDb } from '../db/client.ts'
 import { draw, event, snapshot, eventSnapshot, result, payoutTier } from '../db/schema.ts'
-import { eq, and, desc, asc } from 'drizzle-orm'
-import { oddsToProbabilities } from './parse.ts'
+import { eq, and, desc, asc, sql } from 'drizzle-orm'
+import { oddsToProbabilities, parseAmountToOre } from './parse.ts'
 import {
   suggestSystem,
   systemFromSigns,
   payout13IfHitOre,
   type Mode,
   biggestMove,
-  isDegenerateDistribution,
   type MoveFlag,
   type Sign,
   type SystemSuggestion,
@@ -117,37 +116,7 @@ export async function loadDrawView(
     .where(eq(eventSnapshot.snapshotId, last.id))
     .orderBy(asc(event.eventNumber))
 
-  // Välj första ANVÄNDBARA snapshot som referens för streckrörelse.
-  //
-  // Precis när en omgång öppnar rapporterar Svenska Spel degenererad
-  // streckdata (t.ex. 100/0/0) eftersom nästan ingen hunnit spela. Att mäta
-  // rörelse mot den ger falska utslag på 30–54 pp. Vi går därför framåt i
-  // tiden till första snapshot där fördelningen är meningsfull.
-  let openingByNum = new Map<number, SignProbs>()
-  for (const cand of snaps) {
-    if (cand.id === last.id) break
-    const candRows = await db
-      .select({
-        eventNumber: event.eventNumber,
-        dist1: eventSnapshot.dist1,
-        distX: eventSnapshot.distX,
-        dist2: eventSnapshot.dist2,
-      })
-      .from(eventSnapshot)
-      .innerJoin(event, eq(event.id, eventSnapshot.eventId))
-      .where(eq(eventSnapshot.snapshotId, cand.id))
-      .orderBy(asc(event.eventNumber))
-
-    const dists = candRows.map(
-      (r) => ({ one: Number(r.dist1), x: Number(r.distX), two: Number(r.dist2) }) as SignProbs,
-    )
-    // Kräv att i stort sett hela omgången har rimlig fördelning.
-    const bad = dists.filter(isDegenerateDistribution).length
-    if (dists.length > 0 && bad === 0) {
-      openingByNum = new Map(candRows.map((r, i) => [r.eventNumber, dists[i]!]))
-      break
-    }
-  }
+  const openingByNum = await loadMoveReference(target.id, product, target.drawNumber, last.id)
 
   const facit = await db
     .select({ eventNumber: event.eventNumber, outcome: result.outcome })
@@ -244,6 +213,65 @@ export function payoutIfHitKr(view: DrawView, sys: SystemSuggestion): number | n
     ALPHA[view.product] ?? 1,
   )
   return ore / 100
+}
+
+/**
+ * Hur stor del av förra omgångens omsättning som måste vara insatt innan
+ * streckrörelse mäts. Se loadMoveReference().
+ */
+export const MOVE_REF_SHARE = 0.1
+
+/**
+ * Strecken som streckrörelsen mäts mot, per matchnummer. Tom = för tidigt.
+ *
+ * När omgången öppnar är strecken brus: de första ~1–2 % av pengarna ger
+ * ungefär 45/25/30 på varje match, oavsett vilka lag som möts. Sedan glider
+ * strecken mot sitt riktiga läge i takt med att pengarna kommer in. Att mäta
+ * mot öppningen visar alltså den glidningen, inte ny information. Uppmätt
+ * 2026-12-10 över 16 Stryktipset-omgångar (#4968–4983): jämfört mot första
+ * användbara mätningen flaggades i snitt 9,6 av 13 matcher per omgång, med
+ * 10 %-gränsen 2,2 (startpunkt 21–54 h före spelstopp).
+ *
+ * Förra omgångens slutomsättning används som mått, eftersom den här
+ * omgångens inte är känd förrän efteråt. Saknas den mäts ingen rörelse.
+ */
+export async function loadMoveReference(
+  drawId: number,
+  product: string,
+  drawNumber: number,
+  currentSnapshotId: number,
+): Promise<Map<number, SignProbs>> {
+  const db = getDb()
+  const [prev] = await db
+    .select({ netSaleOre: draw.netSaleOre })
+    .from(draw)
+    .where(and(eq(draw.product, product), eq(draw.drawNumber, drawNumber - 1)))
+  if (!prev?.netSaleOre) return new Map()
+  const floorOre = Number(prev.netSaleOre) * MOVE_REF_SHARE
+
+  const snaps = await db
+    .select({ id: snapshot.id, sale: sql<string | null>`${snapshot.raw}->>'currentNetSale'` })
+    .from(snapshot)
+    .where(and(eq(snapshot.drawId, drawId), eq(snapshot.source, 'live')))
+    .orderBy(asc(snapshot.capturedAt))
+  const ref = snaps.find(
+    (s) => s.id !== currentSnapshotId && Number(parseAmountToOre(s.sale) ?? 0n) >= floorOre,
+  )
+  if (!ref) return new Map()
+
+  const rows = await db
+    .select({
+      eventNumber: event.eventNumber,
+      dist1: eventSnapshot.dist1,
+      distX: eventSnapshot.distX,
+      dist2: eventSnapshot.dist2,
+    })
+    .from(eventSnapshot)
+    .innerJoin(event, eq(event.id, eventSnapshot.eventId))
+    .where(eq(eventSnapshot.snapshotId, ref.id))
+  return new Map(
+    rows.map((r) => [r.eventNumber, { one: Number(r.dist1), x: Number(r.distX), two: Number(r.dist2) }]),
+  )
 }
 
 /** Lista över tillgängliga omgångar, nyast först. */

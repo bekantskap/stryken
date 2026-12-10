@@ -20,6 +20,7 @@ import { getDb } from '../src/db/client.ts'
 import { draw, event, snapshot, eventSnapshot, result } from '../src/db/schema.ts'
 import { eq, and, desc, asc } from 'drizzle-orm'
 import { oddsToProbabilities, type Dist } from '../src/lib/parse.ts'
+import { loadMoveReference } from '../src/lib/draw-view.ts'
 import { TIER_SHARE, BASE_PAYOUT_RATIO } from '../src/lib/payout.ts'
 
 function parseArgs() {
@@ -100,7 +101,6 @@ async function main() {
     return
   }
 
-  const first = snaps[0]!
   const last = snaps[snaps.length - 1]!
 
   const rowsFor = async (snapshotId: number) =>
@@ -126,8 +126,7 @@ async function main() {
       .orderBy(asc(event.eventNumber))
 
   const current = await rowsFor(last.id)
-  const opening = snaps.length > 1 ? await rowsFor(first.id) : current
-  const openingByNum = new Map(opening.map((r) => [r.eventNumber, r]))
+  const openingByNum = await loadMoveReference(target.id, opts.product, target.drawNumber, last.id)
 
   // Facit om omgången är avgjord.
   const facit = await db
@@ -191,13 +190,13 @@ async function main() {
       perSignValues.push({ num: r.eventNumber, sign: s, value: values[s], modelP: modelPs[s], crowdP: crowdPs[s] })
     }
 
-    // Streckrörelse: största förändring i procentenheter sedan första snapshot.
+    // Streckrörelse: största förändring i procentenheter sedan referensmätningen (loadMoveReference).
     const op = openingByNum.get(r.eventNumber)
     let moveStr = '     -'
-    if (op && snaps.length > 1) {
-      const d1 = (crowd.one - Number(op.dist1)) * 100
-      const dx = (crowd.x - Number(op.distX)) * 100
-      const d2 = (crowd.two - Number(op.dist2)) * 100
+    if (op) {
+      const d1 = (crowd.one - op.one) * 100
+      const dx = (crowd.x - op.x) * 100
+      const d2 = (crowd.two - op.two) * 100
       const biggest = [d1, dx, d2].reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0)
       const which = Math.abs(d1) >= Math.abs(dx) && Math.abs(d1) >= Math.abs(d2) ? '1' : Math.abs(dx) >= Math.abs(d2) ? 'X' : '2'
       moveStr = Math.abs(biggest) < 0.5 ? '     -' : `${which}${biggest >= 0 ? '+' : ''}${biggest.toFixed(0)}pp`
