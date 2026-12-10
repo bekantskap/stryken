@@ -1,5 +1,5 @@
 import { getDb } from '../db/client.ts'
-import { draw, event, snapshot, eventSnapshot, result } from '../db/schema.ts'
+import { draw, event, snapshot, eventSnapshot, result, payoutTier } from '../db/schema.ts'
 import { eq, and, desc, asc } from 'drizzle-orm'
 import { oddsToProbabilities } from './parse.ts'
 import {
@@ -49,6 +49,13 @@ export type DrawView = {
   /** Genomsnittlig favoritsannolikhet — omgångens karaktär. */
   avgFavourite: number
   settled: boolean
+  /**
+   * Förra omgången fick ingen 13-rättare, så potten rullar över. I arkivet
+   * (Stryktipset, 247 omgångar t.o.m. #4982) fick 14 av 14 sådana omgångar
+   * extrapott: återbetalning ~82 % mot 65 % i snitt, aldrig över 100 %.
+   * null = förra omgångens utdelning är inte känd (ej publicerad/inställd).
+   */
+  rollover: boolean | null
 }
 
 export async function loadDrawView(
@@ -149,6 +156,18 @@ export async function loadDrawView(
     .where(eq(result.drawId, target.id))
   const facitByNum = new Map(facit.map((f) => [f.eventNumber, f.outcome as Sign]))
 
+  const [prev13] = await db
+    .select({ winners: payoutTier.winners })
+    .from(payoutTier)
+    .innerJoin(draw, eq(draw.id, payoutTier.drawId))
+    .where(
+      and(
+        eq(draw.product, product),
+        eq(draw.drawNumber, target.drawNumber - 1),
+        eq(payoutTier.tier, 13),
+      ),
+    )
+
   const matches: MatchView[] = []
   let favSum = 0
   for (const r of rows) {
@@ -191,6 +210,7 @@ export async function loadDrawView(
     matches,
     avgFavourite: matches.length > 0 ? favSum / matches.length : 0,
     settled: facitByNum.size === matches.length && matches.length > 0,
+    rollover: prev13 ? prev13.winners === 0 : null,
   }
 }
 

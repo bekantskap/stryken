@@ -213,6 +213,17 @@ export default async function Page({
         </div>
       </div>
 
+      {view.rollover && (
+        <div className="panel">
+          <div className="notice">
+            <div className="h">Rullpott: #{view.drawNumber - 1} fick ingen 13-rättare</div>
+            Potten rullar över till den här omgången. I Stryktipset-arkivet har alla 14 sådana
+            omgångar fått extrapott, och återbetalningen har i snitt varit ~82 % mot 65 % normalt.
+            Det är det bästa läget att spela, men förväntad avkastning är fortfarande negativ.
+          </div>
+        </div>
+      )}
+
       {moved.length > 0 && (
         <div className="panel">
           <h2>Streckrörelse sedan omgången öppnade</h2>
